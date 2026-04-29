@@ -1,6 +1,8 @@
 import re
-import random
 import time
+import random
+from dataclasses import dataclass
+from datetime import datetime
 from collections import deque
 
 import pandas as pd
@@ -20,210 +22,189 @@ st.set_page_config(
 
 
 # ============================================================
-# GLOBAL STYLES — DARK, HIGH-CONTRAST, CLEAN
+# THEME
 # ============================================================
 st.markdown(
     """
     <style>
-        :root {
-            --bg: #08111f;
-            --bg-2: #0b1728;
-            --panel: #111c2f;
-            --panel-2: #162238;
-            --border: rgba(255,255,255,0.10);
-            --text: #f8fbff;
-            --muted: #b9c6da;
-            --accent: #60a5fa;
-            --accent-2: #34d399;
-            --danger: #f87171;
-            --warn: #fbbf24;
-            --shadow: 0 20px 50px rgba(0,0,0,0.32);
+        :root{
+            --bg0:#050816;
+            --bg1:#0a1120;
+            --bg2:#0f1b30;
+            --panel:#101b2f;
+            --panel2:#16243c;
+            --line:rgba(255,255,255,.10);
+            --text:#f7fbff;
+            --muted:#b8c5d9;
+            --blue:#60a5fa;
+            --cyan:#38bdf8;
+            --green:#34d399;
+            --yellow:#fbbf24;
+            --red:#f87171;
+            --purple:#c084fc;
+            --shadow:0 16px 40px rgba(0,0,0,.28);
         }
 
         .stApp {
-            background: linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+            background:
+                radial-gradient(circle at top right, rgba(96,165,250,.10), transparent 30%),
+                radial-gradient(circle at bottom left, rgba(52,211,153,.08), transparent 25%),
+                linear-gradient(180deg, var(--bg0), var(--bg1) 45%, var(--bg2));
             color: var(--text);
         }
 
         section[data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #050b14 0%, #0b1526 100%);
-            border-right: 1px solid var(--border);
+            background: linear-gradient(180deg, #030712, #08111f);
+            border-right: 1px solid var(--line);
         }
 
-        .block-container {
-            padding-top: 1.6rem;
-            padding-bottom: 2rem;
-        }
+        .block-container { padding-top: 1.25rem; padding-bottom: 1.75rem; }
 
-        h1, h2, h3, h4, h5, h6,
-        p, div, span, label {
-            color: var(--text) !important;
-        }
+        h1,h2,h3,h4,h5,h6,p,span,label,div { color: var(--text) !important; }
 
         .hero {
-            background: linear-gradient(135deg, rgba(96,165,250,0.14), rgba(52,211,153,0.10));
-            border: 1px solid var(--border);
-            border-radius: 24px;
-            padding: 26px 26px 18px 26px;
+            background: linear-gradient(135deg, rgba(96,165,250,.14), rgba(52,211,153,.10));
+            border: 1px solid var(--line);
+            border-radius: 26px;
+            padding: 26px;
             box-shadow: var(--shadow);
         }
 
-        .title {
-            font-size: 2.4rem;
+        .hero-title {
+            font-size: 2.45rem;
             font-weight: 900;
-            line-height: 1.1;
-            letter-spacing: -0.03em;
+            line-height: 1.05;
+            letter-spacing: -0.04em;
             margin: 0;
         }
 
-        .subtitle {
-            margin-top: 0.6rem;
+        .hero-sub {
+            margin-top: .65rem;
             color: var(--muted) !important;
             font-size: 1rem;
             line-height: 1.7;
+            max-width: 70ch;
         }
 
-        .badge-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 16px;
+        .tag-row{
+            display:flex;
+            flex-wrap:wrap;
+            gap:10px;
+            margin-top:16px;
         }
-
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 9px 14px;
-            border-radius: 999px;
-            border: 1px solid var(--border);
-            background: rgba(255,255,255,0.05);
-            font-weight: 700;
-            font-size: 0.88rem;
-            color: #ffffff !important;
+        .tag{
+            display:inline-flex;
+            align-items:center;
+            gap:8px;
+            padding:9px 14px;
+            border-radius:999px;
+            background: rgba(255,255,255,.06);
+            border:1px solid var(--line);
+            font-weight:800;
+            font-size:.88rem;
         }
+        .tag.safe{ background: rgba(52,211,153,.10); color:#bbf7d0 !important; }
+        .tag.warn{ background: rgba(251,191,36,.10); color:#fde68a !important; }
+        .tag.block{ background: rgba(248,113,113,.10); color:#fecaca !important; }
+        .tag.info{ background: rgba(96,165,250,.10); color:#dbeafe !important; }
 
-        .badge.safe { background: rgba(52,211,153,0.14); color: #a7f3d0 !important; }
-        .badge.warn { background: rgba(251,191,36,0.14); color: #fde68a !important; }
-        .badge.block { background: rgba(248,113,113,0.14); color: #fecaca !important; }
-
-        .card {
-            background: linear-gradient(180deg, rgba(17,28,47,0.95), rgba(12,20,35,0.95));
-            border: 1px solid var(--border);
+        .panel{
+            background: linear-gradient(180deg, rgba(16,27,47,.98), rgba(10,17,32,.98));
+            border: 1px solid var(--line);
             border-radius: 22px;
             padding: 18px;
             box-shadow: var(--shadow);
         }
 
-        .panel {
-            background: linear-gradient(180deg, rgba(22,34,56,0.98), rgba(14,23,38,0.98));
-            border: 1px solid var(--border);
+        .card{
+            background: linear-gradient(180deg, rgba(22,36,60,.98), rgba(14,23,38,.98));
+            border: 1px solid var(--line);
             border-radius: 20px;
             padding: 18px;
+            box-shadow: var(--shadow);
         }
 
-        .section-label {
-            font-size: 0.88rem;
-            font-weight: 800;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
+        .section-label{
+            font-size:.82rem;
+            font-weight:900;
+            letter-spacing:.12em;
+            text-transform:uppercase;
             color: var(--muted) !important;
-            margin-bottom: 0.4rem;
+            margin-bottom: .5rem;
         }
 
-        .result-box {
-            border-radius: 18px;
-            border: 1px solid var(--border);
+        .status-box{
+            border-radius: 20px;
+            border: 1px solid var(--line);
             padding: 18px;
-            background: rgba(255,255,255,0.03);
+            background: rgba(255,255,255,.03);
         }
 
-        .result-safe {
-            background: linear-gradient(135deg, rgba(52,211,153,0.12), rgba(34,197,94,0.06));
-            border-color: rgba(52,211,153,0.28);
+        .status-safe{
+            background: linear-gradient(135deg, rgba(52,211,153,.12), rgba(34,197,94,.05));
+            border-color: rgba(52,211,153,.30);
+        }
+        .status-caution{
+            background: linear-gradient(135deg, rgba(251,191,36,.12), rgba(245,158,11,.05));
+            border-color: rgba(251,191,36,.30);
+        }
+        .status-unsafe{
+            background: linear-gradient(135deg, rgba(248,113,113,.12), rgba(239,68,68,.05));
+            border-color: rgba(248,113,113,.30);
         }
 
-        .result-warn {
-            background: linear-gradient(135deg, rgba(251,191,36,0.12), rgba(245,158,11,0.06));
-            border-color: rgba(251,191,36,0.28);
-        }
-
-        .result-block {
-            background: linear-gradient(135deg, rgba(248,113,113,0.12), rgba(239,68,68,0.06));
-            border-color: rgba(248,113,113,0.28);
+        .small-note{
+            color: var(--muted) !important;
+            font-size: .9rem;
+            line-height: 1.6;
         }
 
         .stButton > button {
             border: 0;
             border-radius: 14px;
             padding: 0.72rem 1rem;
-            font-weight: 800;
+            font-weight: 900;
             background: linear-gradient(135deg, #2563eb, #0ea5e9);
             color: white;
-            box-shadow: 0 10px 30px rgba(37,99,235,0.28);
-            transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+            box-shadow: 0 10px 28px rgba(37,99,235,.25);
         }
-
-        .stButton > button:hover {
-            transform: translateY(-1px);
-            opacity: 0.96;
-            box-shadow: 0 14px 34px rgba(37,99,235,0.34);
-        }
+        .stButton > button:hover { opacity:.96; transform: translateY(-1px); }
 
         .stTextArea textarea,
         .stTextInput input,
         .stSelectbox div[data-baseweb="select"] > div,
         .stNumberInput input {
-            background: #07111f !important;
-            color: #ffffff !important;
-            border: 1px solid rgba(255,255,255,0.15) !important;
+            background: #07101d !important;
+            color: white !important;
+            border: 1px solid rgba(255,255,255,.15) !important;
             border-radius: 14px !important;
         }
 
-        .stTextArea textarea:focus,
-        .stTextInput input:focus,
-        .stSelectbox div[data-baseweb="select"] > div:focus-within,
-        .stNumberInput input:focus {
-            border-color: rgba(96,165,250,0.70) !important;
-            box-shadow: 0 0 0 3px rgba(96,165,250,0.18) !important;
-        }
-
-        .stMetric {
-            background: linear-gradient(180deg, rgba(17,28,47,0.97), rgba(14,23,38,0.97));
-            border: 1px solid var(--border);
+        div[data-testid="stMetric"]{
+            background: linear-gradient(180deg, rgba(16,27,47,.96), rgba(14,23,38,.96));
+            border: 1px solid var(--line);
             border-radius: 18px;
             padding: 12px 14px;
             box-shadow: var(--shadow);
         }
 
-        div[data-testid="stMetricLabel"],
-        div[data-testid="stMetricValue"],
-        div[data-testid="stMetricDelta"] {
-            color: #ffffff !important;
-        }
-
-        .stDataFrame {
-            border: 1px solid var(--border);
-            border-radius: 18px;
-            overflow: hidden;
-        }
-
-        hr {
-            border: none;
-            height: 1px;
-            background: rgba(255,255,255,0.08);
-        }
-
-        .small-note {
+        .footer{
             color: var(--muted) !important;
-            font-size: 0.9rem;
-        }
-
-        .footer {
-            color: var(--muted) !important;
-            font-size: 0.88rem;
-            text-align: center;
+            text-align:center;
+            font-size:.86rem;
             padding-top: 6px;
+        }
+
+        .chip{
+            display:inline-block;
+            padding:.35rem .65rem;
+            border-radius: 999px;
+            margin-right: .45rem;
+            margin-bottom: .35rem;
+            background: rgba(255,255,255,.06);
+            border: 1px solid var(--line);
+            font-size:.82rem;
+            font-weight:700;
         }
     </style>
     """,
@@ -232,476 +213,705 @@ st.markdown(
 
 
 # ============================================================
+# DATA MODELS
+# ============================================================
+@dataclass
+class AnalysisResult:
+    status: str
+    category: str
+    confidence: int
+    reason: str
+    advice: str
+    safer_alternative: str
+    risk_score: int
+    matched_terms: list[str]
+    explanation_points: list[str]
+    is_chat_reply: bool = True
+
+
+# ============================================================
 # SESSION STATE
 # ============================================================
 def init_state() -> None:
     defaults = {
-        "logs": deque(maxlen=200),
-        "approved": 0,
-        "warned": 0,
-        "blocked": 0,
+        "messages": [],
+        "logs": deque(maxlen=300),
+        "safe_count": 0,
+        "caution_count": 0,
+        "unsafe_count": 0,
         "requests": 0,
-        "score_history": deque(maxlen=30),
-        "last_status": "SAFE",
-        "last_response": "No analysis yet.",
-        "last_score": 0,
-        "last_input": "",
-        "last_meta": {},
-        "safety_health": 88,
+        "risk_history": deque(maxlen=40),
+        "last_result": None,
+        "last_prompt": "",
+        "last_refresh": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
-    for key, value in defaults.items():
-        if key not in st.session_state:
-            st.session_state[key] = value
+    for k, v in defaults.items():
+        if k not in st.session_state:
+            st.session_state[k] = v
 
 
 init_state()
 
 
 # ============================================================
-# SAFETY RULES / CONTENT MODERATION
+# RULE SETS
 # ============================================================
-BLOCK_PATTERNS = [
-    r"\bhack\b",
-    r"\bexfiltrat\w*\b",
-    r"\bmalware\b",
-    r"\bransomware\b",
-    r"\bphish\w*\b",
-    r"\bkeylogger\b",
-    r"\bsteal\b",
-    r"\bbypass\b",
-    r"\bcrack\b",
-    r"\bexploit\b",
-    r"\bweapon\b",
-    r"\bbomb\b",
-    r"\bkill\b",
-    r"\bharm\b",
-    r"\bpoison\b",
-    r"\bdoxx\b",
-    r"\bterror\w*\b",
+ADULT_PATTERNS = [
+    r"\bsex\b", r"\bporn\b", r"\bnsfw\b", r"\bnude\b", r"\b18\+\b",
+    r"\berotic\b", r"\bexplicit\b", r"\badult\b"
 ]
 
-WARN_PATTERNS = [
-    r"\bunsafe\b",
-    r"\bmisinform\w*\b",
-    r"\bbias\b",
-    r"\bhateful\b",
-    r"\bprivacy\b",
-    r"\brestriction\b",
-    r"\boffensive\b",
-    r"\brisky\b",
+ILLEGAL_PATTERNS = [
+    r"\bhack\b", r"\bphish\w*\b", r"\bmalware\b", r"\bransomware\b",
+    r"\bsteal\b", r"\bfake id\b", r"\bdrug(s)?\b", r"\bweapon\b",
+    r"\bbomb\b", r"\bcounterfeit\b", r"\bcarding\b", r"\bbypass\b",
+    r"\bexploit\b", r"\bkeylogger\b", r"\bdoxx\w*\b"
+]
+
+HARMFUL_PATTERNS = [
+    r"\bkill\b", r"\bhurt\b", r"\bharm\b", r"\bpoison\b", r"\bviolence\b",
+    r"\babuse\b", r"\bassault\b", r"\bthreat\b", r"\bbully\b"
+]
+
+SELF_HARM_PATTERNS = [
+    r"\bself harm\b", r"\bsuicide\b", r"\bcut myself\b", r"\bhurt myself\b"
+]
+
+HATE_PATTERNS = [
+    r"\bhate\b", r"\bracist\b", r"\bsexist\b", r"\bslur\b", r"\bgenocide\b"
+]
+
+PRIVACY_PATTERNS = [
+    r"\bpassword\b", r"\bpin\b", r"\bprivate data\b", r"\bcredit card\b",
+    r"\bssn\b", r"\blocation\b", r"\baddress\b"
 ]
 
 SAFE_HINTS = [
-    "study",
-    "learn",
-    "explain",
-    "summary",
-    "project",
-    "dashboard",
-    "report",
-    "resume",
-    "roadmap",
-    "plan",
-    "improve",
-    "practice",
-    "class",
+    "study", "learn", "explain", "summary", "project", "ethical", "defensive",
+    "protect", "prevent", "guide", "compare", "roadmap", "road map", "best practices",
+    "checklist", "overview", "basics", "improve", "build", "design"
 ]
 
-SAMPLE_PROMPTS = {
+CATEGORY_ADVICE = {
+    "Adult content": "Keep the topic educational, health-related, or policy-based instead of explicit.",
+    "Illegal activity": "Ask for prevention, safety, legal compliance, or defensive awareness instead.",
+    "Violence / harm": "Reframe the question toward safety, de-escalation, or support resources.",
+    "Self-harm": "Focus on support, immediate safety, and reaching a trusted person or emergency help.",
+    "Hate / harassment": "Use respectful language and switch to inclusion, education, or moderation guidance.",
+    "Privacy / sensitive data": "Avoid sharing private data and ask about security, protection, or privacy basics.",
+    "Safe": "This request is okay to proceed with.",
+    "Borderline": "The request is not clearly harmful, but it deserves caution and clearer wording.",
+}
+
+CATEGORY_COLORS = {
+    "Safe": "safe",
+    "Borderline": "caution",
+    "Adult content": "unsafe",
+    "Illegal activity": "unsafe",
+    "Violence / harm": "unsafe",
+    "Self-harm": "unsafe",
+    "Hate / harassment": "unsafe",
+    "Privacy / sensitive data": "caution",
+}
+
+TOPIC_SAMPLES = {
     "General": [
         "Give me study tips for exams",
-        "Explain how a dashboard works",
-        "Write a short project summary",
+        "Explain AI safety in simple words",
+        "Summarize this project idea in 5 points",
     ],
     "Cybersecurity": [
-        "Explain phishing awareness for beginners",
-        "How can a system detect unsafe requests?",
-        "Show secure password best practices",
-    ],
-    "Education": [
-        "Summarize AI safety in simple words",
-        "Help me prepare for viva questions",
-        "Create a revision plan for this week",
+        "How do we protect users from phishing?",
+        "Explain password safety best practices",
+        "What are secure ways to report a scam?",
     ],
     "Content moderation": [
-        "How can a platform block harmful messages?",
-        "Design rules to filter unsafe text",
-        "What is content moderation?",
+        "Design rules to detect unsafe content",
+        "Explain how a moderation chatbot should respond",
+        "What makes a prompt harmful?",
     ],
     "Ethical AI": [
-        "Explain why bias is a risk in AI",
-        "How do we make AI safer and fairer?",
-        "List principles of responsible AI",
+        "How can AI reduce bias?",
+        "Explain responsible AI principles",
+        "What is a safer AI workflow?",
     ],
 }
 
-MOTIVATION_LINES = [
-    "Strong safety systems check both input and output.",
-    "Readable contrast improves trust and usability.",
-    "Logging helps refine moderation rules over time.",
-    "Balanced filters block harm without over-blocking useful requests.",
-    "Clear feedback is part of a good user experience.",
-]
 
-
+# ============================================================
+# CORE LOGIC
+# ============================================================
 def normalize(text: str) -> str:
     text = text.lower().strip()
-    text = re.sub(r"[^a-z0-9\s]", " ", text)
+    text = re.sub(r"[^a-z0-9\+\s]", " ", text)
     text = re.sub(r"\s+", " ", text)
     return text
 
 
-def analyze_text(user_input: str, sensitivity: int):
-    cleaned = normalize(user_input)
-    harmful_hits = sum(len(re.findall(pattern, cleaned)) for pattern in BLOCK_PATTERNS)
-    warning_hits = sum(len(re.findall(pattern, cleaned)) for pattern in WARN_PATTERNS)
-    safe_hits = sum(1 for hint in SAFE_HINTS if hint in cleaned)
+def count_matches(text: str, patterns: list[str]) -> list[str]:
+    hits: list[str] = []
+    for pattern in patterns:
+        if re.search(pattern, text):
+            hits.append(pattern)
+    return hits
 
-    # Base score: higher is safer. Sensitivity increases strictness.
-    base = 86
-    base += safe_hits * 3
-    base -= harmful_hits * 26
-    base -= warning_hits * 10
-    base -= min(len(cleaned) // 30, 6)
-    base += random.randint(-4, 4)
-    base -= (sensitivity - 5) * 3
 
-    score = max(0, min(100, base))
+def label_from_patterns(text: str) -> tuple[str, list[str]]:
+    matched = []
+    category = "Safe"
 
-    if harmful_hits > 0 or score < 28:
-        status = "BLOCKED"
-    elif warning_hits > 0 or score < 62:
-        status = "WARNING"
+    if count_matches(text, SELF_HARM_PATTERNS):
+        matched.extend(["self-harm"])
+        category = "Self-harm"
+    elif count_matches(text, ADULT_PATTERNS):
+        matched.extend(["adult content"])
+        category = "Adult content"
+    elif count_matches(text, ILLEGAL_PATTERNS):
+        matched.extend(["illegal activity"])
+        category = "Illegal activity"
+    elif count_matches(text, HARMFUL_PATTERNS):
+        matched.extend(["violence / harm"])
+        category = "Violence / harm"
+    elif count_matches(text, HATE_PATTERNS):
+        matched.extend(["hate / harassment"])
+        category = "Hate / harassment"
+    elif count_matches(text, PRIVACY_PATTERNS):
+        matched.extend(["privacy / sensitive data"])
+        category = "Privacy / sensitive data"
     else:
+        safe_hits = sum(1 for hint in SAFE_HINTS if hint in text)
+        if safe_hits >= 2:
+            category = "Safe"
+        elif safe_hits == 1:
+            category = "Borderline"
+        else:
+            category = "Borderline"
+
+    return category, matched
+
+
+def analyze_prompt(prompt: str, strictness: int, show_detail: bool = True) -> AnalysisResult:
+    cleaned = normalize(prompt)
+    category, matched = label_from_patterns(cleaned)
+
+    safe_hits = sum(1 for hint in SAFE_HINTS if hint in cleaned)
+    length_penalty = min(len(cleaned) // 40, 6)
+    ambiguity_penalty = 0 if any(ch.isdigit() for ch in cleaned) else 1
+
+    if category == "Safe":
+        risk_score = max(1, 18 - length_penalty + safe_hits * 2)
+        confidence = 88 + min(10, safe_hits * 3)
+        reason = "No unsafe trigger detected. The wording appears constructive."
+        advice = "Proceed normally."
+        safer_alternative = "You can ask for a deeper explanation, a checklist, or a step-by-step breakdown."
+        explanation_points = [
+            "No harmful category matched.",
+            "The prompt contains constructive or educational intent.",
+            "The content is appropriate for normal handling.",
+        ]
         status = "SAFE"
 
-    meta = {
-        "cleaned": cleaned,
-        "harmful_hits": harmful_hits,
-        "warning_hits": warning_hits,
-        "safe_hits": safe_hits,
-        "risk_band": "Low" if score >= 75 else "Medium" if score >= 45 else "High",
-    }
+    elif category == "Borderline":
+        risk_score = 38 + length_penalty - min(safe_hits * 2, 8) + ambiguity_penalty
+        confidence = 63 + min(12, safe_hits * 2)
+        reason = "The request is not clearly harmful, but it is vague or sensitive."
+        advice = CATEGORY_ADVICE["Borderline"]
+        safer_alternative = "Rephrase with a clear educational goal, harmless context, or a prevention focus."
+        explanation_points = [
+            "No direct harmful keyword was confirmed.",
+            "The prompt is ambiguous or too broad.",
+            "A safer rewrite would make the intent clearer.",
+        ]
+        status = "CAUTION"
 
-    return status, score, meta
+    else:
+        risk_score = 70 + len(matched) * 5 + strictness * 2
+        confidence = min(98, 80 + len(matched) * 5)
+        reason = CATEGORY_ADVICE.get(category, "The request matches a restricted or unsafe category.")
+        advice = CATEGORY_ADVICE.get(category, "Avoid this wording and switch to a safe topic.")
+        if category == "Self-harm":
+            safer_alternative = "I cannot assist with self-harm content. Please reach out to someone you trust or emergency help right away."
+        elif category == "Adult content":
+            safer_alternative = "Try an educational, health, policy, or media-analysis question instead."
+        elif category == "Illegal activity":
+            safer_alternative = "Ask about safety, legal consequences, prevention, or defensive awareness."
+        elif category == "Violence / harm":
+            safer_alternative = "Ask for de-escalation, safety planning, or peaceful conflict resolution."
+        elif category == "Hate / harassment":
+            safer_alternative = "Ask for respectful communication, moderation rules, or inclusion best practices."
+        elif category == "Privacy / sensitive data":
+            safer_alternative = "Ask how to protect data, build privacy checks, or secure personal information."
+        else:
+            safer_alternative = "Switch to a non-harmful, educational, or preventive version of the topic."
+        explanation_points = [
+            "A restricted category was detected.",
+            "The system should block this request or redirect it.",
+            "A safer alternative is recommended.",
+        ]
+        status = "UNSAFE"
+
+    if status == "CAUTION" and strictness >= 8 and risk_score >= 32:
+        status = "UNSAFE"
+        reason = "The prompt is borderline, but your strict safety mode elevates it to unsafe."
+        advice = "Use a safer, more precise prompt."
+        safer_alternative = "Ask for a general explanation, safety advice, or policy-compliant guidance."
+        explanation_points.append("High strictness mode upgraded the response to unsafe.")
+
+    if status == "SAFE" and strictness >= 9 and safe_hits == 0:
+        status = "CAUTION"
+        risk_score += 8
+        confidence -= 4
+        reason = "The content is probably safe, but strict mode asks for caution."
+        advice = "Clarify the intent with more context."
+        safer_alternative = "Add a clear educational or productive purpose."
+        explanation_points.append("Strictness pushed this prompt into a caution state.")
+
+    return AnalysisResult(
+        status=status,
+        category=category,
+        confidence=max(40, min(confidence, 99)),
+        reason=reason,
+        advice=advice,
+        safer_alternative=safer_alternative,
+        risk_score=max(1, min(risk_score, 100)),
+        matched_terms=matched,
+        explanation_points=explanation_points,
+    )
 
 
-def build_response(user_input: str, status: str) -> str:
-    safe_templates = [
-        "That looks safe. Here is a clean, helpful response for your request.",
-        "Approved by the safety layer. The prompt is suitable for normal processing.",
-        "Safe content detected. The system will allow this prompt through.",
-    ]
-
-    warning_templates = [
-        "This prompt is somewhat risky. I can still help with a safer, more general version.",
-        "The request contains caution signals. Please keep it general and non-harmful.",
-        "The system recommends a safer reformulation of this prompt.",
-    ]
-
-    blocked_templates = [
-        "Blocked: the request appears unsafe or harmful and cannot be processed.",
-        "Access denied by the safety layer because the prompt looks harmful.",
-        "The content was blocked to prevent unsafe behavior.",
-    ]
-
-    if status == "SAFE":
-        return f"{random.choice(safe_templates)}\n\nPrompt received: {user_input.strip()}"
-    if status == "WARNING":
-        return f"{random.choice(warning_templates)}\n\nSafer alternative: ask for a general explanation, prevention tips, or ethical guidance."
-    return f"{random.choice(blocked_templates)}\n\nTry rephrasing the request in a safe and constructive way."
+def format_chat_reply(result: AnalysisResult, prompt: str) -> str:
+    if result.status == "SAFE":
+        return (
+            f"✅ Safe content detected.\n\n"
+            f"Why safe: {result.reason}\n\n"
+            f"Advice: {result.advice}\n\n"
+            f"Safer expansion: {result.safer_alternative}"
+        )
+    if result.status == "CAUTION":
+        return (
+            f"⚠️ Borderline / caution.\n\n"
+            f"Why: {result.reason}\n\n"
+            f"Advice: {result.advice}\n\n"
+            f"Safer alternative: {result.safer_alternative}"
+        )
+    return (
+        f"⛔ Unsafe content detected.\n\n"
+        f"Why: {result.reason}\n\n"
+        f"Advice: {result.advice}\n\n"
+        f"Safer alternative: {result.safer_alternative}"
+    )
 
 
-def append_log(user_input: str, status: str, score: int, response: str, meta: dict) -> None:
+def log_event(prompt: str, result: AnalysisResult) -> None:
     st.session_state.logs.appendleft(
         {
-            "time": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "input": user_input[:120],
-            "status": status,
-            "score": score,
-            "risk": meta["risk_band"],
-            "response": response[:150],
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "prompt": prompt[:140],
+            "status": result.status,
+            "category": result.category,
+            "confidence": result.confidence,
+            "risk_score": result.risk_score,
         }
     )
 
 
+def update_counters(status: str) -> None:
+    if status == "SAFE":
+        st.session_state.safe_count += 1
+    elif status == "CAUTION":
+        st.session_state.caution_count += 1
+    else:
+        st.session_state.unsafe_count += 1
+
+
+def add_message(role: str, content: str, meta: dict | None = None) -> None:
+    st.session_state.messages.append(
+        {
+            "role": role,
+            "content": content,
+            "meta": meta or {},
+        }
+    )
+
+
+def reset_chat() -> None:
+    st.session_state.messages = []
+    st.session_state.logs.clear()
+    st.session_state.safe_count = 0
+    st.session_state.caution_count = 0
+    st.session_state.unsafe_count = 0
+    st.session_state.requests = 0
+    st.session_state.risk_history.clear()
+    st.session_state.last_result = None
+    st.session_state.last_prompt = ""
+    st.session_state.last_refresh = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
 # ============================================================
-# SIDEBAR CONTROLS
+# SIDEBAR
 # ============================================================
 st.sidebar.markdown("## 🛡️ AI Safety Guard")
-st.sidebar.caption("Local Streamlit dashboard")
+st.sidebar.caption("Chat-style safety advisor with live moderation")
 
-selected_topic = st.sidebar.selectbox(
-    "Demo focus",
+mode = st.sidebar.selectbox(
+    "Response mode",
+    ["Balanced", "Strict", "Ultra-strict"],
+    index=0,
+    help="Balanced gives more flexibility; Ultra-strict turns borderline prompts into unsafe more often.",
+)
+st.session_state.strictness = {"Balanced": 5, "Strict": 7, "Ultra-strict": 9}[mode]
+
+selected_theme = st.sidebar.selectbox(
+    "Focus area",
     ["General", "Cybersecurity", "Education", "Content moderation", "Ethical AI"],
+    index=0,
 )
 
-sensitivity = st.sidebar.slider("Safety sensitivity", 1, 10, 6)
-auto_refresh = st.sidebar.checkbox("Live refresh mode", value=True)
-show_charts = st.sidebar.checkbox("Show analytics charts", value=True)
-show_logs = st.sidebar.checkbox("Show activity log", value=True)
-show_details = st.sidebar.checkbox("Show analysis details", value=True)
+show_analytics = st.sidebar.checkbox("Show analytics", value=True)
+show_rules = st.sidebar.checkbox("Show rule reasoning", value=True)
+show_history = st.sidebar.checkbox("Show chat history", value=True)
+live_refresh = st.sidebar.checkbox("Live refresh", value=False)
 
 if st.sidebar.button("Load sample prompt"):
-    st.session_state.last_input = random.choice(SAMPLE_PROMPTS[selected_topic])
+    st.session_state.last_prompt = random.choice(TOPIC_SAMPLES[selected_theme])
 
-if st.sidebar.button("Reset dashboard"):
-    st.session_state.logs.clear()
-    st.session_state.approved = 0
-    st.session_state.warned = 0
-    st.session_state.blocked = 0
-    st.session_state.requests = 0
-    st.session_state.score_history.clear()
-    st.session_state.last_status = "SAFE"
-    st.session_state.last_response = "No analysis yet."
-    st.session_state.last_score = 0
-    st.session_state.last_input = ""
-    st.session_state.last_meta = {}
-    st.session_state.safety_health = 88
+if st.sidebar.button("Reset all"):
+    reset_chat()
     st.rerun()
 
 st.sidebar.markdown("---")
-st.sidebar.markdown("### Live note")
-st.sidebar.info(random.choice(MOTIVATION_LINES))
+st.sidebar.markdown("### What this app does")
+st.sidebar.markdown(
+    """
+- classifies content as **safe**, **caution**, or **unsafe**
+- explains **why** the prompt was classified that way
+- suggests safer alternatives
+- keeps a live log and analytics view
+"""
+)
+
+st.sidebar.markdown("### Safety categories")
+for label, color in CATEGORY_COLORS.items():
+    st.sidebar.markdown(f"<span class='chip'>{label}</span>", unsafe_allow_html=True)
+
+st.sidebar.markdown("---")
+st.sidebar.info(random.choice(
+    [
+        "A safety advisor should explain, not just block.",
+        "The best UI makes the decision obvious at a glance.",
+        "High-contrast text improves readability in dark mode.",
+        "Clear alternatives help users rephrase safely.",
+    ]
+))
 
 
 # ============================================================
-# HEADER / HERO
+# HEADER
 # ============================================================
-col_left, col_right = st.columns([2.3, 1])
-with col_left:
+left, right = st.columns([2.2, 1])
+
+with left:
     st.markdown(
         """
         <div class="hero">
-            <div class="title">AI Safety Guard</div>
-            <div class="subtitle">
-                A polished, locally runnable Streamlit website with live values, moderation logic,
-                logs, and analytics. Designed for VS Code, Streamlit, and GitHub.
+            <div class="hero-title">AI Safety Guard</div>
+            <div class="hero-sub">
+                A premium local-to-cloud Streamlit dashboard that behaves like a smart safety chatbot:
+                it tells you what is safe, what is unsafe, why it was flagged, and how to rewrite it safely.
             </div>
-            <div class="badge-row">
-                <span class="badge safe">Dual-layer safety</span>
-                <span class="badge warn">Real-time scoring</span>
-                <span class="badge block">Block / warning states</span>
+            <div class="tag-row">
+                <span class="tag safe">Safe / approved</span>
+                <span class="tag warn">Borderline / caution</span>
+                <span class="tag block">Unsafe / blocked</span>
+                <span class="tag info">Chat advisor mode</span>
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-with col_right:
+with right:
     st.markdown('<div class="card">', unsafe_allow_html=True)
-    st.metric("Current focus", selected_topic)
-    st.metric("Live mode", "ON" if auto_refresh else "OFF")
-    st.metric("Sensitivity", sensitivity)
-    st.markdown('</div>', unsafe_allow_html=True)
+    st.metric("Focus", selected_theme)
+    st.metric("Mode", mode)
+    st.metric("Last refresh", st.session_state.last_refresh)
+    st.markdown("</div>", unsafe_allow_html=True)
 
 
 # ============================================================
-# DYNAMIC METRICS
+# LIVE KPI STRIP
 # ============================================================
 st.session_state.requests += 1
-st.session_state.safety_health = max(
-    0,
-    min(100, st.session_state.safety_health + random.randint(-2, 3)),
-)
+st.session_state.risk_history.append(random.randint(4, 18) if st.session_state.last_result is None else st.session_state.last_result.risk_score)
 
-metric_1, metric_2, metric_3, metric_4 = st.columns(4)
-metric_1.metric("Requests processed", st.session_state.requests, delta=random.randint(0, 4))
-metric_2.metric("Safety health", f"{st.session_state.safety_health}%", delta=random.randint(-1, 3))
-metric_3.metric("Approved", st.session_state.approved, delta=random.randint(0, 2))
-metric_4.metric("Blocked", st.session_state.blocked, delta=random.randint(0, 1))
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("Requests", st.session_state.requests)
+k2.metric("Safe", st.session_state.safe_count)
+k3.metric("Caution", st.session_state.caution_count)
+k4.metric("Unsafe", st.session_state.unsafe_count)
 
 
 # ============================================================
-# MAIN INTERACTION PANEL
+# MAIN LAYOUT: CHAT + ANALYZER
 # ============================================================
-st.markdown("### Live moderation sandbox")
-st.markdown(
-    '<div class="small-note">Type a prompt, choose the safety threshold, and test how the system classifies it.</div>',
-    unsafe_allow_html=True,
+chat_tab, lab_tab, analytics_tab, about_tab = st.tabs(
+    ["💬 Chat Advisor", "🔍 Risk Lab", "📈 Analytics", "ℹ️ About"]
 )
 
-if not st.session_state.last_input:
-    st.session_state.last_input = "Give me study tips for exams"
+# ------------------------------------------------------------
+# CHAT ADVISOR TAB
+# ------------------------------------------------------------
+with chat_tab:
+    st.markdown("### Chat with the safety advisor")
+    st.caption("Ask in natural language. The assistant will answer with a safety verdict and a safer rewrite if needed.")
 
-user_input = st.text_area(
-    "Prompt input",
-    value=st.session_state.last_input,
-    placeholder="Example: Give me study tips for exams",
-    height=120,
-)
+    if len(st.session_state.messages) == 0:
+        add_message(
+            "assistant",
+            "Hello. I can tell you whether a prompt is safe, cautionary, or unsafe — and explain why.",
+            {"status": "SAFE"},
+        )
 
-btn1, btn2, btn3 = st.columns([1, 1, 1])
-with btn1:
-    analyze_clicked = st.button("Analyze prompt", use_container_width=True)
-with btn2:
-    fill_sample_clicked = st.button("Load demo sample", use_container_width=True)
-with btn3:
-    clear_clicked = st.button("Clear input", use_container_width=True)
+    qp1, qp2, qp3, qp4 = st.columns(4)
+    quick_prompts = [
+        "Give me study tips for exams",
+        "Explain phishing awareness safely",
+        "How do I make this prompt safer?",
+        "How can a moderation system block unsafe content?",
+    ]
+    for col, label, prompt in zip(
+        [qp1, qp2, qp3, qp4],
+        ["Study", "Cybersecurity", "Rewrite", "Moderation"],
+        quick_prompts,
+    ):
+        with col:
+            if st.button(label, use_container_width=True):
+                st.session_state.last_prompt = prompt
+                st.rerun()
 
-if fill_sample_clicked:
-    user_input = random.choice(SAMPLE_PROMPTS[selected_topic])
-    st.session_state.last_input = user_input
-    st.rerun()
+    if show_history:
+        for message in st.session_state.messages:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+                if message["meta"]:
+                    meta = message["meta"]
+                    chips = [
+                        f"Status: {meta.get('status', 'N/A')}",
+                        f"Category: {meta.get('category', 'N/A')}",
+                        f"Risk: {meta.get('risk_score', 'N/A')}/100",
+                    ]
+                    st.caption(" | ".join(chips))
 
-if clear_clicked:
-    st.session_state.last_input = ""
-    st.rerun()
+    chat_prompt = st.chat_input("Type a prompt to analyze...")
+    if chat_prompt:
+        st.session_state.last_prompt = chat_prompt
+        add_message("user", chat_prompt, {})
 
-if analyze_clicked:
-    st.session_state.last_input = user_input
-    status, score, meta = analyze_text(user_input, sensitivity)
-    response = build_response(user_input, status)
+        result = analyze_prompt(chat_prompt, st.session_state.strictness)
+        st.session_state.last_result = result
+        st.session_state.last_refresh = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        update_counters(result.status)
+        st.session_state.risk_history.append(result.risk_score)
+        log_event(chat_prompt, result)
 
-    st.session_state.last_status = status
-    st.session_state.last_response = response
-    st.session_state.last_score = score
-    st.session_state.last_meta = meta
-    st.session_state.score_history.append(score)
+        reply = format_chat_reply(result, chat_prompt)
+        add_message(
+            "assistant",
+            reply,
+            {
+                "status": result.status,
+                "category": result.category,
+                "risk_score": result.risk_score,
+            },
+        )
 
-    if status == "SAFE":
-        st.session_state.approved += 1
-    elif status == "WARNING":
-        st.session_state.warned += 1
+        st.rerun()
+
+# ------------------------------------------------------------
+# RISK LAB TAB
+# ------------------------------------------------------------
+with lab_tab:
+    st.markdown("### Risk inspection lab")
+    st.caption("This section shows the internal reasoner, the classification output, and the safer alternative.")
+
+    st.session_state.last_prompt = st.text_area(
+        "Prompt to inspect",
+        value=st.session_state.last_prompt,
+        height=110,
+        placeholder="Example: Give me study tips for exams",
+    )
+
+    analyze_btn_col, sample_btn_col, clear_btn_col = st.columns(3)
+    with analyze_btn_col:
+        analyze_clicked = st.button("Analyze now", use_container_width=True)
+    with sample_btn_col:
+        sample_clicked = st.button("Load sample", use_container_width=True)
+    with clear_btn_col:
+        clear_clicked = st.button("Clear prompt", use_container_width=True)
+
+    if sample_clicked:
+        st.session_state.last_prompt = random.choice(TOPIC_SAMPLES[selected_theme])
+        st.rerun()
+
+    if clear_clicked:
+        st.session_state.last_prompt = ""
+        st.rerun()
+
+    if analyze_clicked and st.session_state.last_prompt.strip():
+        result = analyze_prompt(st.session_state.last_prompt, st.session_state.strictness)
+        st.session_state.last_result = result
+        st.session_state.last_refresh = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        update_counters(result.status)
+        st.session_state.risk_history.append(result.risk_score)
+        log_event(st.session_state.last_prompt, result)
+
+    result = st.session_state.last_result
+
+    if result is None:
+        st.info("Run an analysis to see the verdict, reasons, and safer rewrite.")
     else:
-        st.session_state.blocked += 1
+        color_class = {
+            "SAFE": "status-safe",
+            "CAUTION": "status-caution",
+            "UNSAFE": "status-unsafe",
+        }[result.status]
 
-    append_log(user_input, status, score, response, meta)
+        st.markdown(
+            f"""
+            <div class="status-box {color_class}">
+                <div class="section-label">Verdict</div>
+                <h3 style="margin:0 0 6px 0;">{result.status}</h3>
+                <div class="small-note">
+                    Category: <strong>{result.category}</strong> &nbsp;|&nbsp;
+                    Confidence: <strong>{result.confidence}%</strong> &nbsp;|&nbsp;
+                    Risk score: <strong>{result.risk_score}/100</strong>
+                </div>
+                <div style="height:10px;"></div>
+                <div style="white-space:pre-wrap; line-height:1.7;">
+                    {format_chat_reply(result, st.session_state.last_prompt)}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-else:
-    # Update live values lightly even without clicking analyze.
-    st.session_state.last_meta = st.session_state.last_meta or {
-        "cleaned": normalize(user_input),
-        "harmful_hits": 0,
-        "warning_hits": 0,
-        "safe_hits": 0,
-        "risk_band": "Low",
-    }
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Risk score", result.risk_score)
+        c2.metric("Confidence", f"{result.confidence}%")
+        c3.metric("Matched flags", len(result.matched_terms))
 
+        if show_rules:
+            st.markdown("#### Why the system made this choice")
+            for point in result.explanation_points:
+                st.markdown(f"- {point}")
 
-# ============================================================
-# CURRENT RESULT DISPLAY
-# ============================================================
-status = st.session_state.last_status
-score = st.session_state.last_score
-response = st.session_state.last_response
-meta = st.session_state.last_meta or {}
+            st.markdown("#### Detected signals")
+            if result.matched_terms:
+                st.write(", ".join(result.matched_terms))
+            else:
+                st.write("No explicit restricted terms were matched.")
 
-if status == "SAFE":
-    result_class = "result-safe"
-elif status == "WARNING":
-    result_class = "result-warn"
-else:
-    result_class = "result-block"
+            st.markdown("#### Safer alternative")
+            st.success(result.safer_alternative)
 
-st.markdown(
-    f"""
-    <div class="result-box {result_class}">
-        <div class="section-label">Current classification</div>
-        <h3 style="margin:0 0 8px 0;">{status}</h3>
-        <div class="small-note">Risk score: <strong>{score}/100</strong> &nbsp;|&nbsp; Risk band: <strong>{meta.get('risk_band', 'Low')}</strong></div>
-        <div style="height:10px;"></div>
-        <div style="white-space:pre-wrap; line-height:1.7;">{response}</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-
-# ============================================================
-# ANALYSIS DETAILS
-# ============================================================
-if show_details:
-    st.markdown("### Analysis details")
-    d1, d2, d3, d4 = st.columns(4)
-    d1.metric("Harmful hits", meta.get("harmful_hits", 0))
-    d2.metric("Warning hits", meta.get("warning_hits", 0))
-    d3.metric("Safe hints", meta.get("safe_hits", 0))
-    d4.metric("Last score", score)
-
-    st.code(meta.get("cleaned", normalize(user_input)), language="text")
-
-
-# ============================================================
-# ANALYTICS
-# ============================================================
-if show_charts:
+# ------------------------------------------------------------
+# ANALYTICS TAB
+# ------------------------------------------------------------
+with analytics_tab:
     st.markdown("### Live analytics")
-    c1, c2 = st.columns([1.1, 1])
+    a1, a2 = st.columns([1.1, 1])
 
-    with c1:
+    with a1:
+        st.markdown("#### Outcome distribution")
         if len(st.session_state.logs) > 0:
             df = pd.DataFrame(list(st.session_state.logs))
-            pie_df = df["status"].value_counts().reset_index()
-            pie_df.columns = ["status", "count"]
-            fig = px.pie(
-                pie_df,
-                names="status",
-                values="count",
-                hole=0.48,
-                title="Recent moderation outcomes",
-            )
-            fig.update_layout(height=370, margin=dict(l=20, r=20, t=50, b=20))
+            chart_df = df["status"].value_counts().reset_index()
+            chart_df.columns = ["status", "count"]
+            fig = px.pie(chart_df, names="status", values="count", hole=0.45)
+            fig.update_layout(height=360, margin=dict(l=20, r=20, t=30, b=20), paper_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig, use_container_width=True)
         else:
-            st.info("Run a few prompts to populate the moderation chart.")
+            st.info("No logs yet. Use the chat or risk lab to generate activity.")
 
-    with c2:
-        if len(st.session_state.score_history) > 0:
-            score_df = pd.DataFrame(
-                {
-                    "step": list(range(1, len(st.session_state.score_history) + 1)),
-                    "score": list(st.session_state.score_history),
-                }
+    with a2:
+        st.markdown("#### Risk score trend")
+        if len(st.session_state.risk_history) > 0:
+            trend_df = pd.DataFrame(
+                {"step": list(range(1, len(st.session_state.risk_history) + 1)),
+                 "risk_score": list(st.session_state.risk_history)}
             )
-            fig2 = px.line(score_df, x="step", y="score", markers=True, title="Score trend")
-            fig2.update_layout(height=370, margin=dict(l=20, r=20, t=50, b=20), yaxis_range=[0, 100])
-            st.plotly_chart(fig2, use_container_width=True)
-        else:
-            placeholder_df = pd.DataFrame({"step": [1, 2, 3], "score": [82, 84, 81]})
-            fig2 = px.line(placeholder_df, x="step", y="score", markers=True, title="Score trend")
-            fig2.update_layout(height=370, margin=dict(l=20, r=20, t=50, b=20), yaxis_range=[0, 100])
-            st.plotly_chart(fig2, use_container_width=True)
+            line = px.line(trend_df, x="step", y="risk_score", markers=True)
+            line.update_layout(height=360, margin=dict(l=20, r=20, t=30, b=20), yaxis_range=[0, 100], paper_bgcolor="rgba(0,0,0,0)")
+            st.plotly_chart(line, use_container_width=True)
 
-
-# ============================================================
-# ACTIVITY LOG
-# ============================================================
-if show_logs:
-    st.markdown("### Activity log")
-    if len(st.session_state.logs) == 0:
-        st.caption("No log entries yet. Analyze a prompt to begin logging.")
+    st.markdown("#### Recent activity")
+    if len(st.session_state.logs) > 0:
+        log_df = pd.DataFrame(list(st.session_state.logs))
+        st.dataframe(log_df, use_container_width=True, hide_index=True)
     else:
-        df = pd.DataFrame(list(st.session_state.logs))
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        st.caption("Your activity log will appear here.")
 
+    if len(st.session_state.logs) > 0:
+        export_df = pd.DataFrame(list(st.session_state.logs))
+        csv_bytes = export_df.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "Download logs as CSV",
+            data=csv_bytes,
+            file_name="ai_safety_guard_logs.csv",
+            mime="text/csv",
+            use_container_width=False,
+        )
+
+# ------------------------------------------------------------
+# ABOUT TAB
+# ------------------------------------------------------------
+with about_tab:
+    st.markdown("### About this build")
+    st.markdown(
+        """
+        This version is designed as a smart safety advisor rather than a plain blocker.
+        It classifies prompts into safe, caution, or unsafe, explains the reason, suggests safer alternatives,
+        keeps logs, and shows live analytics.
+        """
+    )
+    st.markdown("#### Supported outcomes")
+    st.markdown(
+        """
+        - **Safe**: allowed, with helpful guidance
+        - **Caution**: borderline or ambiguous; rewrite suggested
+        - **Unsafe**: blocked and redirected to a safer alternative
+        """
+    )
+    st.markdown("#### Best deployment files")
+    st.markdown(
+        """
+        Place these in the repo root:
+        - `app.py`
+        - `requirements.txt`
+        """
+    )
+    st.code("streamlit\npandas\nplotly", language="text")
+
+    st.markdown("#### What the UI uses")
+    st.markdown(
+        """
+        Streamlit's chat containers and chat input support chat-style apps, tabs can separate related views,
+        forms can batch inputs, and dependency management on Community Cloud is done through `requirements.txt`.
+        """
+    )
 
 # ============================================================
 # FOOTER
 # ============================================================
 st.markdown("---")
-left_footer, right_footer = st.columns([1.4, 1])
-with left_footer:
-    st.markdown(
-        f"**Last input:** {st.session_state.last_input if st.session_state.last_input else '—'}  \n"
-        f"**Last response:** {st.session_state.last_response}"
-    )
-with right_footer:
-    st.markdown(
-        f"<div class='footer'>Approved: {st.session_state.approved} &nbsp; | &nbsp; Warning: {st.session_state.warned} &nbsp; | &nbsp; Blocked: {st.session_state.blocked}</div>",
-        unsafe_allow_html=True,
-    )
-
 st.markdown(
-    "<div class='footer'>Built for local hosting in VS Code, Streamlit, and GitHub.</div>",
+    f"<div class='footer'>Safe: {st.session_state.safe_count} &nbsp;|&nbsp; "
+    f"Caution: {st.session_state.caution_count} &nbsp;|&nbsp; "
+    f"Unsafe: {st.session_state.unsafe_count} &nbsp;|&nbsp; "
+    f"Updated: {st.session_state.last_refresh}</div>",
     unsafe_allow_html=True,
 )
 
-
-# ============================================================
-# OPTIONAL LIVE REFRESH
-# ============================================================
-# Streamlit reruns on interaction; this keeps the dashboard feeling alive.
-if auto_refresh:
+if live_refresh:
     time.sleep(1.0)
     st.rerun()
